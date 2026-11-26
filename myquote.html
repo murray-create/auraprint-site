@@ -33,6 +33,13 @@
   thead th:first-child{text-align:left}
   /* A line description can be multi-line: the first line is the item name,
      the rest are the specs, set smaller underneath it. */
+  /* Optional product image beside a line (26 Nov 2026). */
+  .irow{display:flex;gap:14px;align-items:flex-start}
+  .irow .itxt{flex:1;min-width:0}
+  .qimg{flex:none;display:block;width:76px;height:76px;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+  .qimg img{display:block;width:100%;height:100%;object-fit:contain}
+  .imgnote{font-size:12px;color:var(--mut);margin:10px 8px 0}
+  @media (max-width:640px){ .irow{gap:10px} .qimg{width:56px;height:56px} }
   td .iname{font-weight:700}
   td .ispec{margin-top:3px;font-size:11.5px;line-height:1.55;color:#5b5670}
   tbody td{padding:13px 8px;border-bottom:1px solid var(--line);vertical-align:top;text-align:right;font-size:13.5px}
@@ -101,6 +108,14 @@
     if(!L.length) return '';
     return '<div class="iname">'+esc(L[0])+'</div>'+(L.length>1?'<div class="ispec">'+L.slice(1).map(esc).join('<br>')+'</div>':'');
   }
+  /* Product image for a line. Only plain https links are ever rendered. */
+  function imgOk(u){ return typeof u==='string' && u.length<=600 && /^https:\/\/[^\s"'<>]+$/.test(u); }
+  function lineCell(i){
+    var d = descCell(i.description);
+    if (!imgOk(i.image_url)) return d;
+    return '<div class="irow"><a class="qimg" href="'+esc(i.image_url)+'" target="_blank" rel="noopener" title="Open the full image" onclick="event.stopPropagation()">'+
+      '<img src="'+esc(i.image_url)+'" alt="Product image" loading="lazy" onerror="this.parentNode.style.display=\'none\'"></a><div class="itxt">'+d+'</div></div>';
+  }
   function money(c){ return '$' + (c/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}); }
   function fmtDate(s){ var d=new Date(s); return d.toLocaleDateString('en-AU',{day:'2-digit',month:'short',year:'numeric',timeZone:'Australia/Brisbane'}); }
   function fmtDay(s){ var d=new Date(s+'T00:00:00'); return d.toLocaleDateString('en-AU',{day:'2-digit',month:'long',year:'numeric'}); }
@@ -164,7 +179,7 @@
           ? '<label class="optlbl"><input type="checkbox" name="opt" value="'+i.item_no+'"'+(on?' checked':'')+'>Item '+i.item_no+' — tick to include</label>'
           : '<span class="optlbl">Item '+i.item_no+(on?' — ordered':' — not ordered')+'</span>';
       }
-      return '<tr'+(isPick?' class="optrow'+(on?' on':'')+'" data-opt="'+i.item_no+'"':'')+'><td>'+lbl+descCell(i.description)+'</td>'+
+      return '<tr'+(isPick?' class="optrow'+(on?' on':'')+'" data-opt="'+i.item_no+'"':'')+'><td>'+lbl+lineCell(i)+'</td>'+
         '<td>'+i.qty+'</td>'+
         '<td>'+money(unitEx)+'</td>'+
         '<td>10.00%</td>'+
@@ -221,6 +236,7 @@
 
       '<table><thead><tr><th>Description</th><th>Quantity</th><th>Unit price (ex)</th><th>GST</th><th>Amount (ex)</th><th class="incamt">Amount (inc GST)</th></tr></thead>'+
       '<tbody>'+itemsHtml+'</tbody></table>'+
+      ((q.items||[]).some(function(i){ return imgOk(i.image_url); })?'<p class="imgnote">Product images are for illustration only. Your artwork proof is sent for approval before production.</p>':'')+
       '<table class="totals" id="totals"'+((isOpts&&!chosen)||(isAny&&!chosenSet.length)?' style="display:none"':'')+'><tr><td style="width:70%"></td><td><b>Subtotal</b></td><td style="text-align:right" id="totEx">'+money(q.subtotal_ex_cents)+'</td></tr>'+
       '<tr><td></td><td><b>Total GST</b></td><td style="text-align:right" id="totGst">'+money(q.gst_cents)+'</td></tr>'+
       '<tr><td></td><td>'+(isOpts?'Chosen option':'Total')+'</td><td style="text-align:right" id="totAll">'+money(q.total_inc_cents)+'</td></tr></table>'+
