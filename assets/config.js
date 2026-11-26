@@ -100,14 +100,18 @@ window.AURA_CONFIG = {
      corrected to 0.405 in the database on 19 Sep 2026.)
 
      margin is margin ON SALE, matching the CRM: sell = cost / (1 - margin).
-     40.5c / 0.85 = 47.6c. That is NOT cost x 1.15, which would be 46.6c.
+     At the original 15%: 40.5c / 0.85. That is NOT cost x 1.15.
      Murray confirmed margin on sale, 19 Sep 2026.
 
      minFee is the minimum charge on delivery-only jobs. Waived when Aura
      prints the flyer as well.
    * ------------------------------------------------------------------ */
+  /* 24 Nov 2026, Murray: margin moved from 15% to 12% on sale.
+     DL (small letter) 40.5c / 0.88 = 46c. A5 and A4 flat are LARGE letters
+     with Australia Post (wider than 130mm): 63.5c / 0.88 = 72.2c.
+     Never price an A5 off standardSmall. */
   letterbox: {
-    margin: 0.15,
+    margin: 0.12,
     minFee: 250,
     cost: { standardSmall: 40.5, standardLarge: 63.5,
             premiumSmall: 51.6, premiumLarge: 80.9 }

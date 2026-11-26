@@ -20,8 +20,14 @@
 
   var CFG   = window.AURA_CONFIG || {};
   var LBC   = CFG.letterbox || {};
-  var MARGIN = typeof LBC.margin === 'number' ? LBC.margin : 0.15;
-  var sell  = Number(root.getAttribute('data-sell')) || 0.4765;   // dollars/letterbox
+  var MARGIN = typeof LBC.margin === 'number' ? LBC.margin : 0.12;
+  /* Two prices. Australia Post SMALL is max 130 x 240mm: a DL fits, an A5 or
+     A4 does not and is delivered at the LARGE rate. 24 Nov 2026. */
+  var sellS = Number(root.getAttribute('data-sell')) || 0.4602;        // DL, dollars/letterbox
+  var sellL = Number(root.getAttribute('data-sell-large')) || 0.7216;  // A5 or A4
+  var sell  = sellS;
+  function isLarge() { var r = root.querySelector('input[name=lbPickSize]:checked'); return !!(r && r.value === 'large'); }
+  function cts(v) { return (v * 100).toFixed(1).replace(/\.0$/, '') + 'c'; }
   var MINFEE = LBC.minFee || 250;
 
   var tbody   = root.querySelector('tbody');
@@ -51,7 +57,14 @@
       homes += (+tr.getAttribute('data-res') || 0);
       if (withBus) homes += (+tr.getAttribute('data-bus') || 0);
     });
-    var cost = homes * sell;
+    sell = isLarge() ? sellL : sellS;
+    var cost = homes * sell, other = homes * (isLarge() ? sellS : sellL);
+    var cmp = isLarge()
+      ? ' As a DL flyer the same suburbs would be ' + money(Math.max(other, MINFEE)) + '.'
+      : ' As an A5 or A4 flyer the same suburbs would be ' + money(Math.max(other, MINFEE)) + '.';
+    if (elRate) elRate.textContent = cts(sell);
+    var rs = document.getElementById('lbPickRateS'), rl = document.getElementById('lbPickRateL');
+    if (rs) rs.textContent = cts(sellS); if (rl) rl.textContent = cts(sellL);
     if (elN)     elN.textContent     = picked.length + ' suburb' + (picked.length === 1 ? '' : 's');
     if (elHomes) elHomes.textContent = n(homes);
     if (elCost)  elCost.textContent  = homes ? money(Math.max(cost, MINFEE)) : '$0';
@@ -60,11 +73,11 @@
         ? 'Tick at least one suburb to see a price.'
         : (cost < MINFEE
             ? 'Delivery-only jobs carry a minimum charge of $' + MINFEE + '. That minimum applies to this run. It is waived when we print the flyer as well.'
-            : 'Delivery only, GST included. Printing is quoted on top. A minimum charge of $' + MINFEE + ' applies to delivery-only jobs.');
+            : 'Delivery only, GST included. Printing is quoted on top.' + cmp + ' A minimum charge of $' + MINFEE + ' applies to delivery-only jobs.');
     }
     if (elGo) {
       elGo.href = 'letterbox-distribution.html'
-        + (picked.length ? '?suburbs=' + picked.map(encodeURIComponent).join(',') : '');
+        + (picked.length ? '?suburbs=' + picked.map(encodeURIComponent).join(',') + (isLarge() ? '&size=a5' : '') : '');
       elGo.setAttribute('aria-disabled', picked.length ? 'false' : 'true');
     }
   }
@@ -153,19 +166,23 @@
   });
 
   if (CFG.supabaseUrl && CFG.supabaseKey) {
-    fetch(CFG.supabaseUrl + '/rest/v1/um_rates?select=price&service=eq.standard&size=eq.small'
-          + '&weight_band=eq.to50&scope=eq.same_state&order=effective_from.desc&limit=1',
+    fetch(CFG.supabaseUrl + '/rest/v1/um_rates?select=size,price&service=eq.standard'
+          + '&weight_band=eq.to50&scope=eq.same_state&order=effective_from.desc&limit=4',
           { headers: { apikey: CFG.supabaseKey, Authorization: 'Bearer ' + CFG.supabaseKey } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
-        var cost = j && j[0] && Number(j[0].price);
-        if (!cost) return;
-        sell = cost / (1 - MARGIN);
-        if (elRate) elRate.textContent = (sell * 100).toFixed(1).replace(/\.0$/, '') + 'c';
+        var seen = {};
+        (j || []).forEach(function (x) {
+          var c = Number(x.price); if (!c || seen[x.size]) return; seen[x.size] = 1;   // newest first
+          if (x.size === 'small') sellS = c / (1 - MARGIN);
+          if (x.size === 'large') sellL = c / (1 - MARGIN);
+        });
         recalc();
       })
       .catch(function () {});
   }
+
+  [].forEach.call(root.querySelectorAll('input[name=lbPickSize]'), function (r) { r.addEventListener('change', recalc); });
 
   recalc();
 })();
